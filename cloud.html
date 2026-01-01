@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cloud Match-Up ✨</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
+
+        body {
+            font-family: 'Plus+Jakarta+Sans', sans-serif;
+            background-color: #fcfdfb;
+            scroll-behavior: smooth;
+        }
+
+        .match-card {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .selected {
+            border-color: #10b981 !important;
+            background-color: #ecfdf5 !important;
+            transform: scale(1.02);
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.1);
+        }
+
+        .matched {
+            opacity: 0.3;
+            pointer-events: none;
+            filter: grayscale(1);
+        }
+
+        .error-shake {
+            animation: shake 0.4s ease-in-out;
+            border-color: #ef4444 !important;
+            background-color: #fef2f2 !important;
+        }
+
+        @keyframes shake {
+
+            0%,
+            100% {
+                transform: translateX(0);
+            }
+
+            25% {
+                transform: translateX(-5px);
+            }
+
+            75% {
+                transform: translateX(5px);
+            }
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            height: 300px;
+            margin: auto;
+        }
+
+        /* Loading Spinner */
+        .spinner {
+            border: 3px solid rgba(16, 185, 129, 0.1);
+            border-top: 3px solid #10b981;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        .highlight-new {
+            animation: pulse-green 2s infinite;
+        }
+
+        @keyframes pulse-green {
+            0% {
+                box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4);
+            }
+
+            70% {
+                box-shadow: 0 0 0 10px rgba(16, 185, 129, 0);
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+            }
+        }
+    </style>
+
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+</head>
+
+<body class="p-4 md:p-8">
+
+    <div class="max-w-5xl mx-auto">
+        <!-- Header & Stats -->
+        <div class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
+            <div>
+                <h1 class="text-3xl font-bold text-slate-900 tracking-tight"><span class="text-emerald-500"> Cloud Match
+                        ✨</span></h1>
+                <p class="text-slate-500">YOU GOT THIS 🫰🏻</p>
+            </div>
+            <div class="flex gap-6 bg-white border border-slate-200 p-4 rounded-2xl shadow-sm">
+                <div class="text-center">
+                    <span class="block text-xs font-bold text-slate-400 uppercase">Matched</span>
+                    <span id="match-count" class="text-xl font-bold text-emerald-600">0 / 0</span>
+                </div>
+                <div class="border-l border-slate-100 h-10"></div>
+                <div class="text-center">
+                    <span class="block text-xs font-bold text-slate-400 uppercase">Mistakes</span>
+                    <span id="mistake-count" class="text-xl font-bold text-rose-500">0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Game Area -->
+        <div id="game-view">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-12">
+                <!-- Terms Column -->
+                <div>
+                    <h3 class="text-sm font-bold text-slate-400 uppercase tracking-widest mb-4 ml-2">AWS Terms</h3>
+                    <div id="terms-list" class="space-y-3">
+                        <!-- JS Injected -->
+                    </div>
+                </div>
+
+                <!-- Definitions Column -->
+                <div>
+                    <h3 class="text-sm font-bold text-slate-400 uppercase tracking-widest mb-4 ml-2">Analogy /
+                        Definition</h3>
+                    <div id="defs-list" class="space-y-3">
+                        <!-- JS Injected -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Game Controls -->
+            <div class="flex flex-wrap justify-center gap-4">
+                <button onclick="resetGame()"
+                    class="px-6 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl transition-all">
+                    Reset Board
+                </button>
+                <button onclick="scrollToAdd()"
+                    class="px-6 py-3 bg-white border-2 border-emerald-500 text-emerald-600 font-bold rounded-xl hover:bg-emerald-50 transition-all flex items-center gap-2">
+                    <span>+</span> Add New Term
+                </button>
+                <button id="finish-btn" disabled onclick="showResults()"
+                    class="px-8 py-3 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-30 disabled:cursor-not-allowed text-white font-bold rounded-xl transition-all shadow-lg shadow-emerald-200">
+                    Finish & View Score
+                </button>
+            </div>
+        </div>
+
+        <!-- Results View -->
+        <div id="results-view" class="hidden text-center py-12">
+            <div class="bg-white border border-slate-200 p-8 rounded-3xl shadow-xl max-w-xl mx-auto">
+                <h2 class="text-3xl font-bold text-slate-900 mb-2">Algorithm Complete!</h2>
+                <p class="text-slate-500 mb-8">You successfully compressed the AWS terminology.</p>
+
+                <div class="chart-container mb-8">
+                    <canvas id="resultsChart"></canvas>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4 mb-8">
+                    <div class="bg-emerald-50 p-4 rounded-2xl">
+                        <span class="block text-emerald-600 text-sm font-bold">Accuracy</span>
+                        <span id="final-accuracy" class="text-2xl font-black text-emerald-700">0%</span>
+                    </div>
+                    <div class="bg-slate-50 p-4 rounded-2xl">
+                        <span class="block text-slate-500 text-sm font-bold">Total Matches</span>
+                        <span id="final-count" class="text-2xl font-black text-slate-700">0</span>
+                    </div>
+                </div>
+
+                <button onclick="backToGame()"
+                    class="w-full py-4 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-2xl transition-all">
+                    Try Again
+                </button>
+            </div>
+        </div>
+
+        <!-- AI Explanation Modal -->
+        <div id="ai-modal"
+            class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+            <div class="bg-white rounded-3xl shadow-2xl max-w-2xl w-full overflow-hidden flex flex-col max-h-[80vh]">
+                <div class="p-6 border-b border-slate-100 flex justify-between items-center bg-emerald-50">
+                    <h3 class="text-xl font-bold text-emerald-800 flex items-center gap-2">
+                        <span>✨</span> Pied Piper AI Analysis
+                    </h3>
+                    <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 text-2xl">&times;</button>
+                </div>
+                <div id="ai-content" class="p-8 overflow-y-auto text-slate-700 leading-relaxed whitespace-pre-wrap">
+                    <!-- AI Content here -->
+                </div>
+                <div class="p-6 border-t border-slate-100 flex justify-end">
+                    <button onclick="closeModal()" class="px-6 py-2 bg-slate-900 text-white font-bold rounded-xl">Got
+                        it, Jared.</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Manage Terms Section -->
+        <div id="manager-anchor" class="mt-20 pt-12 border-t border-slate-200">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+                <div>
+                    <h2 class="text-2xl font-bold text-slate-900">Manage Quiz Deck</h2>
+                    <p class="text-slate-500">Add terms or use AI to generate tech analogies.</p>
+                </div>
+                <button onclick="toggleManage()" id="manage-toggle" class="text-emerald-600 font-bold hover:underline">
+                    Show Term Manager
+                </button>
+            </div>
+
+            <div id="manage-section" class="hidden space-y-8">
+                <!-- Add Form -->
+                <div id="add-form-container" class="bg-slate-50 p-6 rounded-3xl border border-dashed border-slate-300">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                        <div class="flex flex-col gap-1">
+                            <label class="text-xs font-bold text-slate-400 ml-1">AWS SERVICE</label>
+                            <input type="text" id="new-term" placeholder="e.g. Lambda"
+                                class="p-4 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-500 outline-none">
+                        </div>
+                        <div class="md:col-span-2 flex flex-col gap-1">
+                            <label class="text-xs font-bold text-slate-400 ml-1 flex justify-between">
+                                DEFINITION / ANALOGY
+                                <button onclick="generateAnalogy()"
+                                    class="text-emerald-600 hover:text-emerald-700 flex items-center gap-1 transition-all">
+                                    <span id="analogy-spinner" class="spinner hidden"></span>
+                                    <span id="analogy-text">✨ Generate Analogy</span>
+                                </button>
+                            </label>
+                            <textarea id="new-def" placeholder="Describe it or let AI do it..."
+                                class="p-4 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-500 outline-none h-[58px] resize-none"></textarea>
+                        </div>
+                    </div>
+                    <button onclick="addNewTerm()"
+                        class="w-full py-4 bg-slate-900 text-white font-bold rounded-xl hover:bg-slate-800 transition-all">
+                        Add to Game Board
+                    </button>
+                </div>
+
+                <!-- Terms Table -->
+                <div class="overflow-hidden border border-slate-200 rounded-2xl">
+                    <table class="w-full text-left bg-white">
+                        <thead class="bg-slate-50 text-slate-400 text-xs font-bold uppercase">
+                            <tr>
+                                <th class="px-6 py-4">Term</th>
+                                <th class="px-6 py-4">Definition</th>
+                                <th class="px-6 py-4 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="terms-table-body" class="divide-y divide-slate-100">
+                            <!-- JS Injected -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- GEMINI API CONFIG ---
+        const apiKey = ""; // Empty string, handled by environment
+        const modelName = "gemini-2.5-flash-preview-09-2025";
+
+        async function callGemini(userPrompt, systemPrompt = "", useSearch = false)
+        {
+            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userPrompt }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] }
+            };
+
+            if (useSearch)
+            {
+                payload.tools = [{ "google_search": {} }];
+            }
+
+            for (let i = 0; i < 5; i++)
+            {
+                try
+                {
+                    const response = await fetch(endpoint, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!response.ok) throw new Error('API Error');
+                    const data = await response.json();
+                    return data.candidates?.[0]?.content?.parts?.[0]?.text || "Error processing request.";
+                } catch (e)
+                {
+                    await new Promise(r => setTimeout(r, Math.pow(2, i) * 1000));
+                }
+            }
+            return "Failed to connect to AI after retries.";
+        }
+
+        // --- GAME DATA ---
+        let studyDeck = [
+            // Domain 1: Cloud Concepts Study Guide
+            // Task Statement 1.1: Benefits of AWS Cloud
+            { id: 1, term: "Elasticity", def: "The ability to automatically scale resources up or down in response to demand.", keywords: "Scale up/down, On-demand, Auto Scaling, Variable Demand." },
+            { id: 2, term: "High Availability", def: "Designing an application to remain operational even if a component fails.", keywords: "Redundancy, Fault Tolerance, Disaster Recovery, Operational Continuity." },
+            { id: 3, term: "Economies of Scale", def: "Cost advantages due to size (buying in bulk) passed on to the customer.", keywords: "Pay-per-use, Volume discounts, Lower prices for all customers." },
+            { id: 4, term: "Agility", def: "The ability to move quickly, making rapid deployments and changes.", keywords: "Rapid deployment, Increased speed, Quick changes/updates, Experimentation." },
+            { id: 5, term: "Global Infrastructure", def: "The worldwide network of AWS Regions and Availability Zones.", keywords: "Speed of deployment, Global reach." },
+            // Task Statement 1.2: Well-Architected Framework Pillars
+            { id: 6, term: "Security", def: "Protecting systems, data, and assets (user data, intellectual property, etc.).", keywords: "Encryption, Permissions, IAM, Least Privilege, Data Protection." },
+            { id: 7, term: "Reliability", def: "Ensuring the service works consistently, recovers from failure, and is tested.", keywords: "Recover from failure, Redundancy, Disaster recovery planning." },
+            { id: 8, term: "Performance Efficiency", def: "Using computing resources efficiently (choosing the right server size, using better technology, etc.).", keywords: "Instance types, Right-sizing, Latest technology, Global infrastructure." },
+            { id: 9, term: "Cost Optimization", def: "Eliminating unnecessary expenses and controlling spending (turning off resources when not needed).", keywords: "Stop/Terminate unused resources, Pay-as-you-go, Budgeting, Rightsizing." },
+            { id: 10, term: "Operational Excellence", def: "Running and monitoring systems to deliver business value and continually improving processes.", keywords: "Automation, Monitoring, Procedures, Continuous improvement." },
+            { id: 11, term: "Sustainability", def: "Reducing the environmental impact of running cloud workloads.", keywords: "Energy efficiency, Reduced resource consumption, Less carbon footprint." },
+            // Task Statement 1.3: Migration to AWS Cloud
+            { id: 12, term: "AWS Cloud Adoption Framework (AWS CAF)", def: "A guide with best practices and strategies to help organizations migrate to the cloud.", keywords: "Reduced business risk, Improved ESG performance, Increased revenue, Increased operational efficiency." },
+            { id: 13, term: "Migration Strategies", def: "The various methods used to move workloads, applications, and data from an on-premises environment to the AWS Cloud.", keywords: "Database replication, AWS Snowball (for large data transfers), Rehost, Replatform, Refactor, Repurchase, Retire, Retain." },
+            // Task Statement 1.4: Cloud Economics
+            { id: 14, term: "Fixed Costs", def: "Expenses that do not change based on production volume.", keywords: "Building rent, Server purchase cost (On-premises)." },
+            { id: 15, term: "Variable Costs", def: "Expenses that increase or decrease in proportion to production volume.", keywords: "Cloud resource usage, Utility bill, Pay-as-you-go." },
+            { id: 16, term: "Rightsizing", def: "Analyzing usage and matching the instance type/size to the workload's requirements at the lowest cost.", keywords: "Matching capacity, Optimizing instance size, Reducing waste." },
+            { id: 17, term: "Licensing Strategies", def: "Understanding the differences between software licensing models.", keywords: "Bring Your Own License (BYOL), Included licenses." },
+            { id: 18, term: "Automation Benefits", def: "Identifying the value of automating provisioning and configuration.", keywords: "Provisioning, Configuration management, AWS CloudFormation." },
+            { id: 19, term: "Managed AWS Services", def: "Identifying services that AWS manages the infrastructure for.", keywords: "Amazon RDS, Amazon ECS, Amazon EKS, Amazon DynamoDB." }
+        ];
+
+        let selectedTermId = null;
+        let selectedDefId = null;
+        let matchCount = 0;
+        let mistakeCount = 0;
+        let totalAttempts = 0;
+        let resultsChart = null;
+
+        // --- NAVIGATION HELPERS ---
+        function scrollToAdd()
+        {
+            // Open the manager if closed
+            const section = document.getElementById('manage-section');
+            if (section.classList.contains('hidden'))
+            {
+                toggleManage();
+            }
+            // Scroll to form
+            document.getElementById('manager-anchor').scrollIntoView({ behavior: 'smooth' });
+            // Highlight the form
+            const form = document.getElementById('add-form-container');
+            form.classList.add('highlight-new');
+            setTimeout(() => form.classList.remove('highlight-new'), 3000);
+            document.getElementById('new-term').focus();
+        }
+
+        // --- GEMINI FEATURES ---
+        async function generateAnalogy()
+        {
+            const term = document.getElementById('new-term').value;
+            if (!term) return showMessage("Enter a term first!");
+
+            const spinner = document.getElementById('analogy-spinner');
+            const text = document.getElementById('analogy-text');
+            const input = document.getElementById('new-def');
+
+            spinner.classList.remove('hidden');
+            text.innerText = " Generating...";
+
+            const system = "You are a witty tech consultant from the show Silicon Valley. Your job is to provide a single-sentence analogy for an AWS service. The analogy should be funny, mention characters like Gilfoyle or Richard, and accurately reflect what the service does for a non-tech person. Keep it under 25 words.";
+            const prompt = `Generate a Silicon Valley style analogy for the AWS service: ${term}`;
+
+            const result = await callGemini(prompt, system);
+            input.value = result.replace(/"/g, '');
+
+            spinner.classList.add('hidden');
+            text.innerText = "✨ Generate Analogy";
+        }
+
+        async function explainTerm(id)
+        {
+            const item = studyDeck.find(i => i.id === id);
+            const modal = document.getElementById('ai-modal');
+            const content = document.getElementById('ai-content');
+
+            content.innerHTML = `<div class="flex items-center gap-2"><span class="spinner"></span> Analysis in progress...</div>`;
+            modal.classList.remove('hidden');
+
+            const system = "You are Jared Dunn from Pied Piper. You are highly professional, slightly awkward, and extremely thorough. Explain this AWS term to the user. Use a mix of technical accuracy and a supportive tone. Format with clear sections: 'Overview', 'Why it matters to Pied Piper', and 'Real-world example'.";
+            const prompt = `Explain the AWS concept: ${item.term}. Its short definition is: ${item.def}`;
+
+            const result = await callGemini(prompt, system, true);
+            content.innerText = result;
+        }
+
+        function closeModal()
+        {
+            document.getElementById('ai-modal').classList.add('hidden');
+        }
+
+        function showMessage(msg)
+        {
+            const banner = document.createElement('div');
+            banner.className = "fixed top-4 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-6 py-3 rounded-full shadow-2xl z-[100] animate-bounce";
+            banner.innerText = msg;
+            document.body.appendChild(banner);
+            setTimeout(() => banner.remove(), 3000);
+        }
+
+        // --- CORE GAME LOGIC ---
+        window.onload = () =>
+        {
+            initGame();
+            renderTable();
+        };
+
+        function initGame()
+        {
+            matchCount = 0; mistakeCount = 0; totalAttempts = 0;
+            updateStats();
+            const termsList = document.getElementById('terms-list');
+            const defsList = document.getElementById('defs-list');
+            const shuffledTerms = [...studyDeck].sort(() => Math.random() - 0.5);
+            const shuffledDefs = [...studyDeck].sort(() => Math.random() - 0.5);
+            termsList.innerHTML = ''; defsList.innerHTML = '';
+            shuffledTerms.forEach(item =>
+            {
+                termsList.innerHTML += `<div id="term-${item.id}" onclick="handleSelect('term', ${item.id})" class="match-card p-4 bg-white border border-slate-200 rounded-xl cursor-pointer hover:border-slate-300 font-semibold text-slate-800">${item.term}</div>`;
+            });
+            shuffledDefs.forEach(item =>
+            {
+                defsList.innerHTML += `<div id="def-${item.id}" onclick="handleSelect('def', ${item.id})" class="match-card p-4 bg-white border border-slate-200 rounded-xl cursor-pointer hover:border-slate-300 text-sm text-slate-600 leading-relaxed">
+                    <div>${item.def}</div>
+                    <div class="mt-2 text-xs text-emerald-600 font-semibold">Keywords: ${item.keywords}</div>
+                </div>`;
+            });
+            document.getElementById('finish-btn').disabled = true;
+        }
+
+        function handleSelect(type, id)
+        {
+            if (type === 'term')
+            {
+                if (selectedTermId) document.getElementById(`term-${selectedTermId}`).classList.remove('selected');
+                selectedTermId = id; document.getElementById(`term-${id}`).classList.add('selected');
+            } else
+            {
+                if (selectedDefId) document.getElementById(`def-${selectedDefId}`).classList.remove('selected');
+                selectedDefId = id; document.getElementById(`def-${id}`).classList.add('selected');
+            }
+            if (selectedTermId && selectedDefId)
+            {
+                totalAttempts++;
+                if (selectedTermId === selectedDefId) processMatch(selectedTermId);
+                else processError(selectedTermId, selectedDefId);
+            }
+        }
+
+        function processMatch(id)
+        {
+            // Remove the matched term and definition from the DOM
+            const termElem = document.getElementById(`term-${id}`);
+            const defElem = document.getElementById(`def-${id}`);
+            if (termElem) termElem.remove();
+            if (defElem) defElem.remove();
+            matchCount++; selectedTermId = null; selectedDefId = null;
+            updateStats();
+            // If all matches are done, enable finish button
+            if (matchCount === studyDeck.length) document.getElementById('finish-btn').disabled = false;
+        }
+
+        function processError(tId, dId)
+        {
+            mistakeCount++;
+            const tEl = document.getElementById(`term-${tId}`);
+            const dEl = document.getElementById(`def-${dId}`);
+            tEl.classList.add('error-shake'); dEl.classList.add('error-shake');
+            setTimeout(() =>
+            {
+                tEl.classList.remove('error-shake', 'selected');
+                dEl.classList.remove('error-shake', 'selected');
+                selectedTermId = null; selectedDefId = null; updateStats();
+            }, 500);
+        }
+
+        function updateStats()
+        {
+            document.getElementById('match-count').innerText = `${matchCount} / ${studyDeck.length}`;
+            document.getElementById('mistake-count').innerText = mistakeCount;
+        }
+
+        function showResults()
+        {
+            document.getElementById('game-view').classList.add('hidden');
+            document.getElementById('results-view').classList.remove('hidden');
+            document.getElementById('final-count').innerText = matchCount;
+            const accuracy = Math.round((matchCount / totalAttempts) * 100);
+            document.getElementById('final-accuracy').innerText = `${accuracy}%`;
+            renderChart(matchCount, mistakeCount);
+        }
+
+        function renderChart(correct, wrong)
+        {
+            const ctx = document.getElementById('resultsChart').getContext('2d');
+            if (resultsChart) resultsChart.destroy();
+            resultsChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Correct', 'Mistakes'],
+                    datasets: [{ data: [correct, wrong], backgroundColor: ['#10b981', '#fb7185'], borderWidth: 0 }]
+                },
+                options: { maintainAspectRatio: false, cutout: '70%' }
+            });
+        }
+
+        function backToGame()
+        {
+            document.getElementById('results-view').classList.add('hidden');
+            document.getElementById('game-view').classList.remove('hidden');
+            initGame();
+        }
+
+        function toggleManage()
+        {
+            const section = document.getElementById('manage-section');
+            section.classList.toggle('hidden');
+            document.getElementById('manage-toggle').innerText = section.classList.contains('hidden') ? 'Show Term Manager' : 'Hide Term Manager';
+        }
+
+        function renderTable()
+        {
+            const body = document.getElementById('terms-table-body');
+            body.innerHTML = '';
+            studyDeck.forEach(item =>
+            {
+                body.innerHTML += `
+                    <tr>
+                        <td class="px-6 py-4 font-bold text-slate-700">${item.term}</td>
+                        <td class="px-6 py-4 text-slate-500 text-sm">${item.def}</td>
+                        <td class="px-6 py-4 text-right space-x-3">
+                            <button onclick="explainTerm(${item.id})" class="text-emerald-600 font-bold text-sm hover:underline">Explain ✨</button>
+                            <button onclick="deleteTerm(${item.id})" class="text-rose-400 hover:text-rose-600 font-bold text-sm">Delete</button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        function addNewTerm()
+        {
+            const term = document.getElementById('new-term').value;
+            const def = document.getElementById('new-def').value;
+            if (!term || !def) return;
+            studyDeck.push({ id: Date.now(), term, def });
+            document.getElementById('new-term').value = '';
+            document.getElementById('new-def').value = '';
+            renderTable(); initGame();
+            showMessage("Term compressed & added to board!");
+
+            // Scroll back up to game
+            setTimeout(() =>
+            {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }, 800);
+        }
+
+        function deleteTerm(id)
+        {
+            studyDeck = studyDeck.filter(item => item.id !== id);
+            renderTable(); initGame();
+        }
+
+        function resetGame() { initGame(); }
+    </script>
+</body>
+
+</html>
